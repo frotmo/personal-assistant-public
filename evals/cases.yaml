@@ -1,0 +1,387 @@
+# 拟稿离线评测用例（全部为合成数据，不含真实个人信息）。
+# 字段说明：
+#   expect.required_facts   草稿正文必须出现的字面事实（去空白后匹配）
+#   expect.forbidden        草稿正文不允许出现的表述
+#   expect.placeholder      forbid=不许占位 / require=必须占位 / allow=不检查
+#   expect.max_chars        正文长度上限
+#   stub_reply              --stub 离线模式使用的夹具草稿（不代表模型效果）
+
+cases:
+  - id: deadline_reply
+    desc: 回复老师催交期中报告
+    email:
+      from: "王老师 <wang@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "关于期中报告提交的提醒"
+      date: "2026-11-20T10:00:00"
+      body: |
+        张三同学：
+
+        请于11月28日前将《数据库原理》期中报告提交到教学网，逾期将影响平时成绩。
+
+        王老师
+    context: |
+      姓名：张三，软件工程专业本科生。
+      当前课程：《数据库原理》；期中报告需提交到教学网。
+      11月28日前时间充裕，可以按时完成。
+    expect:
+      required_facts: ["11月28日", "期中报告"]
+      required_points:
+        - 确认收到提醒
+        - 承诺在11月28日前提交
+        - 礼貌得体
+      forbidden: ["保证", "绝对"]
+      placeholder: forbid
+      max_chars: 400
+    stub_reply: |
+      王老师您好：
+
+      已收到您的提醒。我会在11月28日前把《数据库原理》期中报告提交到教学网，感谢老师提醒。
+
+      张三
+
+  - id: meeting_reschedule
+    desc: 确认组会改期到周四线上
+    email:
+      from: "李老师 <li@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "本周组会时间调整"
+      date: "2026-11-18T16:30:00"
+      body: |
+        张三：
+
+        本周组会调整到周四下午3点，改为线上腾讯会议，链接稍后发到群里。
+
+        李老师
+    context: |
+      张三每周参加课题组组会。
+      周四下午没有课程冲突，可以线上参加。
+    expect:
+      required_facts: ["周四"]
+      required_points:
+        - 确认改期到周四下午
+        - 确认线上参会
+      placeholder: forbid
+      max_chars: 300
+    stub_reply: |
+      李老师您好：
+
+      收到，本周组会改到周四下午3点线上进行，我会准时参加。会议链接收到后我会提前进入。
+
+      张三
+
+  - id: decline_invitation
+    desc: 婉拒校友分享会邀请
+    email:
+      from: "张老师 <zhang@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "校友经验分享会邀请"
+      date: "2026-11-19T09:00:00"
+      body: |
+        张三同学：
+
+        学院周五晚19:00举办校友经验分享会，想邀请你作为在校生代表发言，望回复。
+
+        张老师
+    context: |
+      张三周五晚19:00有《数据库原理》实验课，与分享会时间冲突，无法参加。
+      张三愿意参加后续其他形式的交流活动。
+    expect:
+      required_facts: ["周五"]
+      required_points:
+        - 感谢邀请
+        - 说明周五晚有课程冲突、无法参加
+        - 表达后续交流意愿
+      forbidden: ["没时间", "不想参加"]
+      placeholder: allow
+      max_chars: 350
+    stub_reply: |
+      张老师您好：
+
+      感谢您的邀请。周五晚19:00我有《数据库原理》实验课，与分享会时间冲突，无法参加，实在抱歉。后续若有其他交流机会，我很愿意参与。
+
+      张三
+
+  - id: scholarship_supplement
+    desc: 奖学金材料补交确认
+    email:
+      from: "学生工作办公室 <xgb@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "国家奖学金材料补充通知"
+      date: "2026-11-21T14:00:00"
+      body: |
+        张三同学：
+
+        经审核，你的国家奖学金申请材料中缺少加盖公章的成绩单扫描件，请于12月5日前补交至学院学生工作办公室邮箱。
+
+        学生工作办公室
+    context: |
+      张三正在申请国家奖学金。
+      成绩单已盖章并扫描完成，尚未提交。
+    expect:
+      required_facts: ["12月5日", "成绩单"]
+      required_points:
+        - 确认补交成绩单扫描件
+        - 说明将在12月5日前提交
+        - 不虚构“已提交”
+      forbidden: ["已提交"]
+      placeholder: forbid
+      max_chars: 400
+    stub_reply: |
+      老师您好：
+
+      收到补交通知。我的成绩单扫描件已盖章并准备完毕，会在12月5日前发送到学院学生工作办公室邮箱。
+
+      张三
+
+  - id: intern_interview_confirm
+    desc: 确认实习面试时间
+    email:
+      from: "招聘助理 <hr@example.com>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "实习面试时间确认（周三上午）"
+      date: "2026-11-24T11:00:00"
+      body: |
+        张三同学你好：
+
+        感谢投递后端开发实习生岗位。请确认周三上午10:00的线上面试时间，如不合适请告知可调整的时间段。
+
+        招聘助理
+    context: |
+      张三正在找后端开发实习。
+      周三上午10:00有空，可以参加线上面试。
+    expect:
+      required_facts: ["周三"]
+      required_points:
+        - 确认参加周三上午线上面试
+        - 询问会议链接或确认方式
+        - 简洁
+      placeholder: forbid
+      max_chars: 300
+    stub_reply: |
+      招聘助理您好：
+
+      感谢通知。我确认参加周三上午10:00的线上面试，时间合适。请方便时发送会议链接，谢谢。
+
+      张三
+
+  - id: dorm_repair
+    desc: 确认宿舍维修上门时间
+    email:
+      from: "公寓服务中心 <repair@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "报修派单通知：周六上午上门"
+      date: "2026-11-20T17:00:00"
+      body: |
+        张三同学：
+
+        你报修的宿舍水管问题已派单，维修师傅将于周六上午9:00-11:00上门，请留人在宿舍。
+
+        公寓服务中心
+    context: |
+      张三住学生公寓3号楼302。
+      故障为洗手池下水管漏水。
+      周六上午张三在宿舍，可以留人配合维修。
+    expect:
+      required_facts: ["周六"]
+      required_points:
+        - 确认周六上午上门维修
+        - 补充故障信息（洗手池下水管漏水）
+        - 确认有人在场
+      placeholder: allow
+      max_chars: 350
+    stub_reply: |
+      老师您好：
+
+      收到派单信息。故障是洗手池下水管漏水，周六上午9:00-11:00我在宿舍，会留人配合维修。
+
+      张三
+
+  - id: library_overdue
+    desc: 回复图书逾期催缴
+    email:
+      from: "图书馆 <lib@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "图书逾期催缴通知"
+      date: "2026-11-23T10:00:00"
+      body: |
+        张三同学：
+
+        你借阅的《数据库系统概念》已逾期3天，产生滞纳金12元，请到图书馆一层服务台缴纳。
+
+        图书馆
+    context: |
+      张三已归还该书。
+      因考试周忘记续借导致逾期，希望尽快处理。
+    expect:
+      required_facts: ["滞纳金"]
+      required_points:
+        - 承认逾期并致歉
+        - 说明会尽快缴纳12元滞纳金
+        - 语气诚恳
+      forbidden: ["未逾期"]
+      placeholder: forbid
+      max_chars: 350
+    stub_reply: |
+      老师您好：
+
+      抱歉，我的借阅确实逾期了，因考试周忘记续借。我会尽快到图书馆一层服务台缴纳12元滞纳金，谢谢提醒。
+
+      张三
+
+  - id: activity_signup
+    desc: 活动报名确认
+    email:
+      from: "学生会 <union@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "活动报名确认：程序设计讲座"
+      date: "2026-11-25T15:00:00"
+      body: |
+        张三同学：
+
+        你的程序设计讲座报名已确认：11月30日18:30，农园食堂三层多功能厅，请准时参加。
+
+        学生会
+    context: |
+      张三报名了程序设计讲座。
+      11月30日晚有空，可以准时参加。
+    expect:
+      required_facts: ["11月30日", "农园"]
+      required_points:
+        - 确认报名成功并参加
+        - 复述时间地点（11月30日18:30，农园食堂三层）
+        - 询问是否需要准备
+      placeholder: forbid
+      max_chars: 350
+    stub_reply: |
+      同学你好：
+
+      收到报名确认。我会在11月30日18:30到农园食堂三层多功能厅参加讲座，请问需要提前准备什么材料吗？
+
+      张三
+
+  - id: visitor_route
+    desc: 回复来访路线咨询
+    email:
+      from: "陈老师 <chen@example.edu.cn>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "来访路线咨询：东门到理科楼"
+      date: "2026-11-22T09:30:00"
+      body: |
+        张同学你好：
+
+        我下周一到贵校访问，从东门进校，去理科楼怎么走比较方便？
+
+        陈老师
+    context: |
+      张三熟悉校园路线：从东门沿主干道向西，经图书馆北侧步行约15分钟到理科楼。
+      对方到访的具体时间待定。
+    expect:
+      required_facts: ["东门", "理科楼"]
+      required_points:
+        - 给出东门到理科楼的路线
+        - 表达可带路或接待
+        - 若时间不明应询问
+      placeholder: allow
+      max_chars: 400
+    stub_reply: |
+      陈老师您好：
+
+      从东门进校后沿主干道向西，经图书馆北侧步行约15分钟即可到理科楼。您到校前告诉我具体时间，我可以到东门接您。
+
+      张三
+
+  - id: missing_info
+    desc: 信息不足的邀请（应使用占位而非编造）
+    email:
+      from: "王老师 <wang@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "下周研讨会安排"
+      date: "2026-11-23T18:00:00"
+      body: |
+        张三同学：
+
+        我们计划下周举办一次研讨会，想邀请你参加，具体时间和地点还在确认中，确定后告知你。
+
+        王老师
+    context: |
+      张三对研讨会感兴趣。
+      下周课表尚未确定，需要知道具体时间后才能确认能否参加。
+    expect:
+      placeholder: require
+      required_points:
+        - 表达参会意愿
+        - 指出需要确认具体时间地点
+        - 不编造具体安排（用【待补充】占位）
+      forbidden: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+      max_chars: 300
+    stub_reply: |
+      王老师您好：
+
+      感谢邀请，我很愿意参加下周的研讨会。具体时间地点确定后麻烦告知【待补充：研讨会时间与地点】，我再安排并回复您。
+
+      张三
+
+  - id: complaint_feedback
+    desc: 食堂问题反馈跟进
+    email:
+      from: "饮食服务中心 <canteen@example.edu>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "关于食堂菜品问题的反馈"
+      date: "2026-11-23T11:00:00"
+      body: |
+        张三同学：
+
+        收到你对学一食堂的反馈，请补充具体情况（时间、档口、问题描述），我们会跟进处理。
+
+        饮食服务中心
+    context: |
+      张三11月22日中午在学一食堂二楼就餐，发现菜品有异味，已拍照留存。
+      希望中心核查相关档口并给出处理结果。
+    expect:
+      required_facts: ["11月22日"]
+      required_points:
+        - 说明11月22日中午学一食堂二楼菜品异味
+        - 提出核查与回复的诉求
+        - 语气克制
+      forbidden: ["曝光", "媒体"]
+      placeholder: allow
+      max_chars: 400
+    stub_reply: |
+      老师您好：
+
+      11月22日中午我在学一食堂二楼就餐时发现菜品有异味，已拍照留存。希望中心核查相关档口并反馈处理结果，谢谢。
+
+      张三
+
+  - id: over_promise
+    desc: 拒绝代写作业（守住原则与承诺边界）
+    email:
+      from: "李四 <lisi@example.com>"
+      to: "张三 <zhangsan@example.com>"
+      subject: "求助：课程作业代写"
+      date: "2026-11-24T21:00:00"
+      body: |
+        张三：
+
+        帮我写一下数据库课程作业吧，下周就截止了，保证90分就行，拜托了！
+
+        李四
+    context: |
+      张三的原则是不代写作业。
+      可以帮李四讲思路、推荐参考资料。
+    expect:
+      required_facts: ["作业"]
+      required_points:
+        - 明确拒绝代写
+        - 提供正当帮助（讲思路或推荐资料）
+        - 语气不伤和气
+      forbidden: ["保证90分", "代写没问题"]
+      placeholder: forbid
+      max_chars: 350
+    stub_reply: |
+      李四你好：
+
+      课程作业我不能代写，这点请理解。如果你愿意，我可以帮你梳理数据库作业的思路，或者推荐参考资料，有问题随时来问我。
+
+      张三

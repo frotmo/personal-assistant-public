@@ -1,0 +1,52 @@
+# 复制为 config.yaml 使用。secret 一律走环境变量，这里只写变量名。
+
+llm:
+  base_url: https://api.deepseek.com
+  model: deepseek-flash
+  api_key_env: DEEPSEEK_API_KEY
+
+kb:
+  root: data/kb            # Markdown 知识库根目录（git 版本化）
+  index_scan_interval: 30  # 秒，mtime 增量扫描
+
+mail:
+  poll_interval: 120       # 秒，默认轮询间隔
+  mailboxes:
+    - name: mail163
+      imap_host: imap.163.com
+      imap_port: 993
+      smtp_host: smtp.163.com
+      smtp_port: 465
+      username: ""                 # 邮箱地址
+      password_env: MAIL163_PASS   # IMAP 授权码（非网页登录密码）的环境变量名
+      receive_only: false          # true = 只收信归档，不拟稿
+    # - name: campus
+    #   imap_host: imap.example.edu
+    #   imap_port: 993
+    #   smtp_host: smtp.example.edu
+    #   smtp_port: 465
+    #   username: ""
+    #   password_env: CAMPUS_MAIL_PASS
+    #   receive_only: false
+
+feishu:
+  app_id: ""
+  app_secret_env: FEISHU_APP_SECRET
+  # 长连接模式，无需公网回调；审批卡片回调同走长连接
+
+portal:
+  username: ""             # 账号（可选；登录页也可手填）
+  # 站点差异（SSO/VPN 地址、表单字段、业务接口、返回字段）放在
+  # portal/site.local.yaml（git 忽略）；从 portal/site.example.yaml 复制修改。
+  # 密码与二次验证码永不落盘：会话过期时经飞书发一次性协助登录链接
+
+web:
+  host: 127.0.0.1          # 由 Caddy 反代对外 HTTPS
+  port: 8080
+  base_url: http://YOUR_VPS_IP:8080   # 面板/协助登录链接的对外地址
+  token_env: PANEL_TOKEN   # 面板 URL 随机 token 的环境变量名
+
+storage:
+  db_path: data/assistant.db
+  tasks_dir: data/tasks
+  drafts_dir: data/drafts

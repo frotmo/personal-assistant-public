@@ -1,0 +1,4 @@
+jieba
+pyyaml
+lark-oapi
+rsa

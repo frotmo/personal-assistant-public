@@ -1,0 +1,15 @@
+# M4 跨工具流程配置：这里只放开关与参数，流程本体是 flows/ 下的 Python 函数。
+# 时间均按北京时间（UTC+8）。修改后无需重启，下次调度即生效。
+
+通知守望:
+  enabled: true
+  interval_minutes: 30
+  kinds: [学校, 部门]
+  keywords: []          # 空 = 推送全部新增通知；示例：[奖学金, 选课, 实习]
+
+每日摘要:
+  enabled: true
+  at_hour: 8            # 每天 8 点后的首次调度推送一次
+
+邮件摘要:
+  enabled: true         # 新邮件通知附 LLM 一句话摘要（失败自动退回纯标题）

@@ -1,0 +1,102 @@
+# Portal integration profile with placeholder values.
+#
+# Copy this file to portal/site.local.yaml (git-ignored) and replace the
+# hosts, app ids, form field names, endpoint paths, and response keys with
+# your campus service. Keep the real profile out of version control.
+
+name: "Example Campus"
+account_label: "账号"
+otp_label: "动态验证码"
+otp_hint: "动态验证码（如已启用；服务器要求时再填）"
+
+session_check_url: "https://portal.example.edu/"
+session_invalid_markers: ["sign_in", "authorize"]
+
+auth:
+  sso_base: "https://sso.example.edu"
+  oauth_entry_path: "/sso/authorize"
+  oauth_entry_params:
+    app_id: "appId"
+    app_name: "appName"
+    redirect_url: "redirectUrl"
+  public_key_path: "/sso/public-key"
+  login_path: "/sso/login"
+  captcha_path: "/sso/captcha"
+  password_encoding: "rsa-pkcs1v15-base64"
+  token_param: "token"
+  response:
+    success: "success"
+    token: "token"
+    error: "errors"
+    error_message: "msg"
+    error_code: "code"
+    captcha_required: "needCaptcha"
+    key: "key"
+    key_version: "version"
+  form_fields:
+    app_id: "appId"
+    username: "userName"
+    password: "password"
+    key_version: "keyVersion"
+    captcha: "captchaCode"
+    sms: "smsCode"
+    otp: "otp"
+    remember_device: "rememberDevice"
+    redirect_url: "redirectUrl"
+  remember_device_value: "true"
+  otp_required_codes: ["OTP_REQUIRED"]
+  otp_required_messages: ["动态验证码"]
+  entry_app: "vpn"
+  renew_app: "portal"
+  apps:
+    - key: "vpn"
+      app_id: "vpn"
+      app_name: "VPN"
+      redirect_url: "https://vpn.example.edu/auth/callback"
+    - key: "portal"
+      app_id: "portal"
+      app_name: "Portal"
+      redirect_url: "https://portal.example.edu/sso/callback"
+      rewrite_from: "https://portal.example.edu"
+      rewrite_to: "https://portal.vpn.example.edu"
+
+query:
+  base_url: "https://portal.vpn.example.edu/portal"
+  rows_key: "rows"
+  detail_key: "notice"
+  notice_row_fields:
+    id: "itemId"
+    id_fallback: "id"
+    title: "subject"
+    unit: "publisher"
+    time: "publishedAt"
+  notice_detail_fields:
+    title: "subject"
+    fallback_title: "fileName"
+    unit: "publisher"
+    date: "publishedAt"
+    content: "content"
+  notice_kinds:
+    "学校":
+      recent_path: "notice/recentSchool.do"
+      search_path: "notice/searchSchool.do"
+      detail_path: "notice/schoolDetail.do"
+    "部门":
+      recent_path: "notice/recentDept.do"
+      search_path: "notice/searchDept.do"
+      detail_path: "notice/deptDetail.do"
+  todo_path: "todo/list.do"
+  todo_title_keys: ["title", "taskName", "name"]
+  overview:
+    primary_path: "account/basicInfo.do"
+    fallback_path: "account/messages.do"
+    aggregate_keys: ["balance", "card_balance", "unread_mail", "library", "unpaid"]
+    labels:
+      name: "姓名"
+      department: "院系"
+      person_type: "身份"
+      balance: "账户余额"
+      card_balance: "卡余额"
+      unread_mail: "未读消息"
+      library: "借阅信息"
+      unpaid: "待缴费用"
