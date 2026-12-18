@@ -84,9 +84,8 @@ def _login_form(cfg: dict, nonce: str, error: str = "", attempt: str = "", usern
 def _notify(cfg: dict, text: str) -> None:
     """尽力向飞书主人会话发通知，失败不影响登录结果。"""
     try:
-        conn = db.connect(cfg["storage"]["db_path"])
-        row = conn.execute("SELECT value FROM kv WHERE key='owner_chat_id'").fetchone()
-        conn.close()
+        with db.connection(cfg["storage"]["db_path"]) as conn:
+            row = conn.execute("SELECT value FROM kv WHERE key='owner_chat_id'").fetchone()
         if row:
             from channels.feishu import send_text
 

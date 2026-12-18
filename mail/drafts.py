@@ -11,8 +11,8 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from pathlib import Path
 
+from core import db
 from kb import search as kb_search
-from kb.indexer import connect as kb_connect
 from llm import client as llm_client
 
 SYSTEM_PROMPT = """你是用户的邮件助手。根据收到的邮件和个人资料，替用户拟一封回复草稿。
@@ -53,11 +53,9 @@ def create_draft(
     archive = Path(cfg["kb"]["root"]) / row["archive_path"]
     original = archive.read_text(encoding="utf-8")
 
-    kb_conn = kb_connect(cfg["storage"]["db_path"])
     context = "\n".join(
-        f"[{r.citation}] {r.snippet}" for r in kb_search.search(kb_conn, row["subject"], 3)
+        f"[{r.citation}] {r.snippet}" for r in kb_search.search(conn, row["subject"], 3)
     )
-    kb_conn.close()
 
     body = llm_client.chat(
         cfg["llm"],
@@ -72,15 +70,15 @@ def create_draft(
     recipient = _reply_recipient(original)
 
     drafts_dir.mkdir(parents=True, exist_ok=True)
-    cur = conn.execute(
-        "INSERT INTO drafts (mailbox, message_id, recipient, subject, file_path) VALUES (?,?,?,?,?)",
-        (mailbox_name, message_id, recipient, subject, ""),
-    )
-    draft_id = cur.lastrowid
-    path = drafts_dir / f"draft-{draft_id}.md"
-    path.write_text(f"To: {recipient}\nSubject: {subject}\n\n{body.strip()}\n", encoding="utf-8")
-    conn.execute("UPDATE drafts SET file_path=? WHERE id=?", (str(path), draft_id))
-    conn.commit()
+    with db.transaction(conn):
+        cur = conn.execute(
+            "INSERT INTO drafts (mailbox, message_id, recipient, subject, file_path) VALUES (?,?,?,?,?)",
+            (mailbox_name, message_id, recipient, subject, ""),
+        )
+        draft_id = cur.lastrowid
+        path = drafts_dir / f"draft-{draft_id}.md"
+        path.write_text(f"To: {recipient}\nSubject: {subject}\n\n{body.strip()}\n", encoding="utf-8")
+        conn.execute("UPDATE drafts SET file_path=? WHERE id=?", (str(path), draft_id))
     return draft_id
 
 
@@ -100,20 +98,20 @@ def approve(conn: sqlite3.Connection, draft_id: int, final_text: str | None = No
     if final_text is not None:
         path.write_text(final_text, encoding="utf-8")
     digest = _sha256(path)
-    conn.execute(
-        "UPDATE drafts SET status='approved', content_hash=?, decided_at=datetime('now') WHERE id=?",
-        (digest, draft_id),
-    )
-    conn.commit()
+    with db.transaction(conn):
+        conn.execute(
+            "UPDATE drafts SET status='approved', content_hash=?, decided_at=datetime('now') WHERE id=?",
+            (digest, draft_id),
+        )
     return digest
 
 
 def reject(conn: sqlite3.Connection, draft_id: int) -> None:
-    conn.execute(
-        "UPDATE drafts SET status='rejected', decided_at=datetime('now') WHERE id=? AND status IN ('pending','approved')",
-        (draft_id,),
-    )
-    conn.commit()
+    with db.transaction(conn):
+        conn.execute(
+            "UPDATE drafts SET status='rejected', decided_at=datetime('now') WHERE id=? AND status IN ('pending','approved')",
+            (draft_id,),
+        )
 
 
 def send_draft(conn: sqlite3.Connection, mb: dict, password: str, draft_id: int) -> str:
@@ -138,7 +136,7 @@ def send_draft(conn: sqlite3.Connection, mb: dict, password: str, draft_id: int)
         smtp.login(mb["username"], password)
         smtp.send_message(msg)
 
-    conn.execute("INSERT INTO sends (draft_id, smtp_message_id) VALUES (?,?)", (draft_id, msg["Message-ID"]))
-    conn.execute("UPDATE drafts SET status='sent' WHERE id=?", (draft_id,))
-    conn.commit()
+    with db.transaction(conn):
+        conn.execute("INSERT INTO sends (draft_id, smtp_message_id) VALUES (?,?)", (draft_id, msg["Message-ID"]))
+        conn.execute("UPDATE drafts SET status='sent' WHERE id=?", (draft_id,))
     return msg["Message-ID"]

@@ -5,17 +5,19 @@
 
 from datetime import datetime, timedelta, timezone
 
+from core import db
+
 BJT = timezone(timedelta(hours=8))
 MAX_ROWS = 2000
 
 
 def log(conn, channel: str, actor: str, command: str, result: str = "ok") -> None:
-    conn.execute(
-        "INSERT INTO audit (channel, actor, command, result) VALUES (?,?,?,?)",
-        (channel, actor, command[:200], result[:200]),
-    )
-    conn.execute("DELETE FROM audit WHERE id <= (SELECT MAX(id) FROM audit) - ?", (MAX_ROWS,))
-    conn.commit()
+    with db.transaction(conn):
+        conn.execute(
+            "INSERT INTO audit (channel, actor, command, result) VALUES (?,?,?,?)",
+            (channel, actor, command[:200], result[:200]),
+        )
+        conn.execute("DELETE FROM audit WHERE id <= (SELECT MAX(id) FROM audit) - ?", (MAX_ROWS,))
 
 
 def reply_status(reply: dict) -> str:

@@ -10,22 +10,9 @@ from pathlib import Path
 
 import jieba
 
-jieba.setLogLevel(logging.WARNING)
+from core import db
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS docs (
-    path  TEXT PRIMARY KEY,
-    mtime REAL NOT NULL,
-    size  INTEGER NOT NULL
-);
-CREATE VIRTUAL TABLE IF NOT EXISTS kb_fts USING fts5 (
-    tokens,
-    path    UNINDEXED,
-    heading UNINDEXED,
-    line    UNINDEXED,
-    body    UNINDEXED
-);
-"""
+jieba.setLogLevel(logging.WARNING)
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -48,9 +35,8 @@ def split_sections(text: str) -> list[tuple[str, int, str]]:
 
 
 def connect(db_path: str | Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path)
-    conn.executescript(SCHEMA)
-    return conn
+    """兼容知识库模块原有调用方式，实际连接由 core.db 统一管理。"""
+    return db.connect(db_path)
 
 
 def _index_file(conn: sqlite3.Connection, root: Path, file: Path) -> None:
@@ -74,20 +60,20 @@ def sync(root: str | Path, conn: sqlite3.Connection) -> dict:
     root = Path(root)
     changed = removed = unchanged = 0
     seen: set[str] = set()
-    for file in sorted(root.rglob("*.md")):
-        rel = file.relative_to(root).as_posix()
-        seen.add(rel)
-        stat = file.stat()
-        row = conn.execute("SELECT mtime, size FROM docs WHERE path = ?", (rel,)).fetchone()
-        if row and row[0] == stat.st_mtime and row[1] == stat.st_size:
-            unchanged += 1
-            continue
-        _index_file(conn, root, file)
-        changed += 1
-    for (rel,) in conn.execute("SELECT path FROM docs").fetchall():
-        if rel not in seen:
-            conn.execute("DELETE FROM kb_fts WHERE path = ?", (rel,))
-            conn.execute("DELETE FROM docs WHERE path = ?", (rel,))
-            removed += 1
-    conn.commit()
+    with db.transaction(conn):
+        for file in sorted(root.rglob("*.md")):
+            rel = file.relative_to(root).as_posix()
+            seen.add(rel)
+            stat = file.stat()
+            row = conn.execute("SELECT mtime, size FROM docs WHERE path = ?", (rel,)).fetchone()
+            if row and row[0] == stat.st_mtime and row[1] == stat.st_size:
+                unchanged += 1
+                continue
+            _index_file(conn, root, file)
+            changed += 1
+        for (rel,) in conn.execute("SELECT path FROM docs").fetchall():
+            if rel not in seen:
+                conn.execute("DELETE FROM kb_fts WHERE path = ?", (rel,))
+                conn.execute("DELETE FROM docs WHERE path = ?", (rel,))
+                removed += 1
     return {"changed": changed, "removed": removed, "unchanged": unchanged}

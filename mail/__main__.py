@@ -44,34 +44,34 @@ def main() -> None:
 
     cfg = load_config()
     mb = _mailbox(cfg, args.mailbox)
-    conn = db.connect(cfg["storage"]["db_path"])
     kb_root = Path(cfg["kb"]["root"])
 
-    if args.cmd == "sync":
-        stats = sync.sync_mailbox(conn, mb, _password(mb), kb_root)
-        print(f"同步完成：归档 {stats['archived']}，重复 {stats['duplicate']}，已处理 {stats['seen']}")
-    elif args.cmd == "list":
-        print("== 最近邮件 ==")
-        for r in conn.execute("SELECT uid, subject, status, message_id FROM mail_seen ORDER BY seen_at DESC LIMIT 10"):
-            print(f"  [{r['status']}] {r['subject']}  {r['message_id']}")
-        print("== 草稿 ==")
-        for r in conn.execute("SELECT id, status, subject, file_path FROM drafts ORDER BY id DESC LIMIT 10"):
-            print(f"  #{r['id']} [{r['status']}] {r['subject']}  {r['file_path']}")
-    elif args.cmd == "draft":
-        if mb["receive_only"]:
-            raise SystemExit(f"邮箱 {mb['name']} 已关闭回复功能（receive_only）")
-        draft_id = drafts.create_draft(conn, cfg, mb["name"], args.message_id, Path(cfg["storage"]["drafts_dir"]))
-        print(f"草稿 #{draft_id} 已生成，请审阅后 approve")
-    elif args.cmd == "approve":
-        final = Path(args.file).read_text(encoding="utf-8") if args.file else None
-        digest = drafts.approve(conn, args.draft_id, final)
-        print(f"草稿 #{args.draft_id} 已审批，内容锁定 {digest[:16]}…")
-    elif args.cmd == "send":
-        msg_id = drafts.send_draft(conn, mb, _password(mb), args.draft_id)
-        print(f"草稿 #{args.draft_id} 已发送: {msg_id}")
-    elif args.cmd == "reject":
-        drafts.reject(conn, args.draft_id)
-        print(f"草稿 #{args.draft_id} 已驳回")
+    with db.connection(cfg["storage"]["db_path"]) as conn:
+        if args.cmd == "sync":
+            stats = sync.sync_mailbox(conn, mb, _password(mb), kb_root)
+            print(f"同步完成：归档 {stats['archived']}，重复 {stats['duplicate']}，已处理 {stats['seen']}")
+        elif args.cmd == "list":
+            print("== 最近邮件 ==")
+            for r in conn.execute("SELECT uid, subject, status, message_id FROM mail_seen ORDER BY seen_at DESC LIMIT 10"):
+                print(f"  [{r['status']}] {r['subject']}  {r['message_id']}")
+            print("== 草稿 ==")
+            for r in conn.execute("SELECT id, status, subject, file_path FROM drafts ORDER BY id DESC LIMIT 10"):
+                print(f"  #{r['id']} [{r['status']}] {r['subject']}  {r['file_path']}")
+        elif args.cmd == "draft":
+            if mb["receive_only"]:
+                raise SystemExit(f"邮箱 {mb['name']} 已关闭回复功能（receive_only）")
+            draft_id = drafts.create_draft(conn, cfg, mb["name"], args.message_id, Path(cfg["storage"]["drafts_dir"]))
+            print(f"草稿 #{draft_id} 已生成，请审阅后 approve")
+        elif args.cmd == "approve":
+            final = Path(args.file).read_text(encoding="utf-8") if args.file else None
+            digest = drafts.approve(conn, args.draft_id, final)
+            print(f"草稿 #{args.draft_id} 已审批，内容锁定 {digest[:16]}…")
+        elif args.cmd == "send":
+            msg_id = drafts.send_draft(conn, mb, _password(mb), args.draft_id)
+            print(f"草稿 #{args.draft_id} 已发送: {msg_id}")
+        elif args.cmd == "reject":
+            drafts.reject(conn, args.draft_id)
+            print(f"草稿 #{args.draft_id} 已驳回")
 
 
 if __name__ == "__main__":

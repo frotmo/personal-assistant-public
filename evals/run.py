@@ -84,23 +84,16 @@ def _run_one(case: dict, out_dir: Path, llm_cfg: dict, judge_enabled: bool) -> d
             "# 背景\n\n" + case.get("context", "（无）").strip() + "\n", encoding="utf-8"
         )
         db_file = case_root / "state.db"
-        conn = core_db.connect(db_file)
-        try:
+        with core_db.connection(db_file) as conn:
             raw, message_id = _build_raw(case)
             mail_sync.process_message(conn, kb_root, "eval", 1, 1, raw)
-            kb_conn = indexer.connect(db_file)
-            try:
-                indexer.sync(kb_root, kb_conn)
-            finally:
-                kb_conn.close()
+            indexer.sync(kb_root, conn)
 
             cfg = {"llm": llm_cfg, "kb": {"root": str(kb_root)}, "storage": {"db_path": str(db_file)}}
             draft_id = mail_drafts.create_draft(conn, cfg, "eval", message_id, case_root / "drafts")
             draft_path = case_root / "drafts" / f"draft-{draft_id}.md"
             content = draft_path.read_text(encoding="utf-8")
             to, subject, body = mail_drafts.parse_draft(content)
-        finally:
-            conn.close()
 
         (out_dir / "drafts").mkdir(parents=True, exist_ok=True)
         (out_dir / "drafts" / f"{case['id']}.md").write_text(content, encoding="utf-8")

@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from core import db
 from core.config import load_config
 from kb import indexer, search
 
@@ -23,23 +24,22 @@ def main() -> None:
     cfg = load_config()
     root = Path(args.root or cfg["kb"]["root"])
     db_path = Path(args.db or cfg["storage"]["db_path"])
-    db_path.parent.mkdir(parents=True, exist_ok=True)
     root.mkdir(parents=True, exist_ok=True)
-    conn = indexer.connect(db_path)
 
-    if args.cmd == "index":
-        stats = indexer.sync(root, conn)
-        print(f"索引完成：更新 {stats['changed']}，删除 {stats['removed']}，不变 {stats['unchanged']}")
-    elif args.cmd == "search":
-        results = search.search(conn, args.query, args.n)
-        if not results:
-            print("无结果")
-        for r in results:
-            print(f"[{r.score:.2f}] {r.citation}\n    {r.snippet}\n")
-    elif args.cmd == "status":
-        docs = conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
-        sections = conn.execute("SELECT COUNT(*) FROM kb_fts").fetchone()[0]
-        print(f"文档 {docs} 篇，段落 {sections} 条，库路径 {root}")
+    with db.connection(db_path) as conn:
+        if args.cmd == "index":
+            stats = indexer.sync(root, conn)
+            print(f"索引完成：更新 {stats['changed']}，删除 {stats['removed']}，不变 {stats['unchanged']}")
+        elif args.cmd == "search":
+            results = search.search(conn, args.query, args.n)
+            if not results:
+                print("无结果")
+            for r in results:
+                print(f"[{r.score:.2f}] {r.citation}\n    {r.snippet}\n")
+        elif args.cmd == "status":
+            docs = conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
+            sections = conn.execute("SELECT COUNT(*) FROM kb_fts").fetchone()[0]
+            print(f"文档 {docs} 篇，段落 {sections} 条，库路径 {root}")
 
 
 if __name__ == "__main__":

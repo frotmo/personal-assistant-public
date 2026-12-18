@@ -61,8 +61,8 @@ def run_flow(name: str, cfg: dict, conn, force: bool = False) -> str:
     if not force and not is_due(name, fcfg, conn):
         return f"流程「{name}」未到运行时间或已停用"
     result = registry()[name](cfg, conn, fcfg)
-    conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (f"flow_last:{name}", str(time.time())))
-    conn.commit()
+    with db.transaction(conn):
+        conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (f"flow_last:{name}", str(time.time())))
     log.info("流程 %s 完成：%s", name, result)
     return result
 

@@ -217,15 +217,14 @@ def cookie_path(cfg: dict) -> Path:
 def new_login_request(cfg: dict) -> tuple[str, str]:
     """生成一次性协助登录请求，返回 (nonce, 登录页链接)。"""
     nonce = secrets.token_urlsafe(16)
-    conn = db.connect(cfg["storage"]["db_path"])
-    for k, v in conn.execute("SELECT key, value FROM kv WHERE key LIKE 'portal_login:%'").fetchall():
-        ts = float(v[5:] if v.startswith("done:") else v)
-        ttl = 3600 if v.startswith("done:") else 600
-        if time.time() - ts > ttl:
-            conn.execute("DELETE FROM kv WHERE key=?", (k,))
-    conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (f"portal_login:{nonce}", str(time.time())))
-    conn.commit()
-    conn.close()
+    with db.connection(cfg["storage"]["db_path"]) as conn:
+        with db.transaction(conn):
+            for k, v in conn.execute("SELECT key, value FROM kv WHERE key LIKE 'portal_login:%'").fetchall():
+                ts = float(v[5:] if v.startswith("done:") else v)
+                ttl = 3600 if v.startswith("done:") else 600
+                if time.time() - ts > ttl:
+                    conn.execute("DELETE FROM kv WHERE key=?", (k,))
+            conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (f"portal_login:{nonce}", str(time.time())))
     token = os.environ.get(cfg["web"]["token_env"], "")
     link = f"{cfg['web']['base_url']}/t/{token}/portal-login?nonce={nonce}"
     return nonce, link
@@ -233,9 +232,8 @@ def new_login_request(cfg: dict) -> tuple[str, str]:
 
 def login_request_status(cfg: dict, nonce: str) -> str:
     """valid=可登录（10 分钟）；done=已登录成功（1 小时内重复访问显示成功页）；invalid=无效。"""
-    conn = db.connect(cfg["storage"]["db_path"])
-    row = conn.execute("SELECT value FROM kv WHERE key=?", (f"portal_login:{nonce}",)).fetchone()
-    conn.close()
+    with db.connection(cfg["storage"]["db_path"]) as conn:
+        row = conn.execute("SELECT value FROM kv WHERE key=?", (f"portal_login:{nonce}",)).fetchone()
     if not row:
         return "invalid"
     v = row[0]
@@ -250,7 +248,6 @@ def check_login_request(cfg: dict, nonce: str) -> bool:
 
 def consume_login_request(cfg: dict, nonce: str) -> None:
     """登录成功后标记完成（保留 1 小时，重复提交/刷新显示成功页而非报错）。"""
-    conn = db.connect(cfg["storage"]["db_path"])
-    conn.execute("UPDATE kv SET value=? WHERE key=?", (f"done:{time.time()}", f"portal_login:{nonce}"))
-    conn.commit()
-    conn.close()
+    with db.connection(cfg["storage"]["db_path"]) as conn:
+        with db.transaction(conn):
+            conn.execute("UPDATE kv SET value=? WHERE key=?", (f"done:{time.time()}", f"portal_login:{nonce}"))

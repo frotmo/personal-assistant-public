@@ -14,6 +14,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from core import db
+
 
 def _slug(subject: str) -> str:
     return re.sub(r"[^\w\u4e00-\u9fff-]+", "-", subject).strip("-")[:40] or "no-subject"
@@ -65,11 +67,11 @@ def process_message(
     if message_id and conn.execute(
         "SELECT 1 FROM mail_seen WHERE message_id=? AND status='archived'", (message_id,)
     ).fetchone():
-        conn.execute(
-            "INSERT INTO mail_seen (mailbox, uidvalidity, uid, message_id, subject, status) VALUES (?,?,?,?,?,'duplicate')",
-            (mailbox, uidvalidity, uid, message_id, subject),
-        )
-        conn.commit()
+        with db.transaction(conn):
+            conn.execute(
+                "INSERT INTO mail_seen (mailbox, uidvalidity, uid, message_id, subject, status) VALUES (?,?,?,?,?,'duplicate')",
+                (mailbox, uidvalidity, uid, message_id, subject),
+            )
         return "duplicate"
 
     rel, content = archive_markdown(mailbox, msg)
@@ -80,11 +82,11 @@ def process_message(
         target = kb_root / (rel[:-3] + f"-{n}.md")
         n += 1
     target.write_text(content, encoding="utf-8")
-    conn.execute(
-        "INSERT INTO mail_seen (mailbox, uidvalidity, uid, message_id, subject, status, archive_path) VALUES (?,?,?,?,?,'archived',?)",
-        (mailbox, uidvalidity, uid, message_id, subject, target.relative_to(kb_root).as_posix()),
-    )
-    conn.commit()
+    with db.transaction(conn):
+        conn.execute(
+            "INSERT INTO mail_seen (mailbox, uidvalidity, uid, message_id, subject, status, archive_path) VALUES (?,?,?,?,?,'archived',?)",
+            (mailbox, uidvalidity, uid, message_id, subject, target.relative_to(kb_root).as_posix()),
+        )
     return "archived"
 
 

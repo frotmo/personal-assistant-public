@@ -64,9 +64,9 @@ def _event_guard(conn, event_id: str, create_time_ms=None) -> str | None:
     if event_id:
         if conn.execute("SELECT 1 FROM events_seen WHERE event_id=?", (event_id,)).fetchone():
             return "duplicate_event"
-        conn.execute("INSERT INTO events_seen (event_id) VALUES (?)", (event_id,))
-        conn.execute("DELETE FROM events_seen WHERE seen_at < datetime('now', '-1 day')")
-        conn.commit()
+        with db.transaction(conn):
+            conn.execute("INSERT INTO events_seen (event_id) VALUES (?)", (event_id,))
+            conn.execute("DELETE FROM events_seen WHERE seen_at < datetime('now', '-1 day')")
     if create_time_ms:
         age = time.time() - int(create_time_ms) / 1000
         if age > EVENT_MAX_AGE:
@@ -301,27 +301,25 @@ class FeishuChannel:
         if open_id not in self.allowed:
             self._send(event.message.chat_id, {"text": "你没有操作权限"})
             return
-        conn = _conn(self.cfg)
-        conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('owner_chat_id', ?)", (event.message.chat_id,))
-        conn.commit()
         text = (
             json.loads(event.message.content).get("text", "").strip()
             if event.message.message_type == "text"
             else f"<{event.message.message_type}>"
         )
-        skip = _event_guard(conn, getattr(getattr(data, "header", None), "event_id", ""), event.message.create_time)
+        with db.connection(self.cfg["storage"]["db_path"]) as conn:
+            with db.transaction(conn):
+                conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('owner_chat_id', ?)", (event.message.chat_id,))
+            skip = _event_guard(conn, getattr(getattr(data, "header", None), "event_id", ""), event.message.create_time)
+            if skip:
+                audit.log(conn, "feishu", open_id, text, f"skipped: {skip}")
         if skip:
-            audit.log(conn, "feishu", open_id, text, f"skipped: {skip}")
-            conn.close()
             return
-        conn.close()
         if event.message.message_type != "text":
             self._send(event.message.chat_id, {"text": "目前只支持文本命令，发送 帮助 查看"})
             return
         reply = handle_command(text, self.cfg)
-        conn = _conn(self.cfg)
-        audit.log(conn, "feishu", open_id, text, audit.reply_status(reply))
-        conn.close()
+        with db.connection(self.cfg["storage"]["db_path"]) as conn:
+            audit.log(conn, "feishu", open_id, text, audit.reply_status(reply))
         self._send(event.message.chat_id, reply)
 
     def _on_card(self, data: P2CardActionTrigger) -> P2CardActionTriggerResponse:
@@ -331,18 +329,16 @@ class FeishuChannel:
             return P2CardActionTriggerResponse({"toast": {"type": "error", "content": "无权限"}})
         value = event.action.value or {}
         action, draft_id = value.get("action"), value.get("draft_id", "")
-        conn = _conn(self.cfg)
-        skip = _event_guard(conn, getattr(getattr(data, "header", None), "event_id", ""))
+        with db.connection(self.cfg["storage"]["db_path"]) as conn:
+            skip = _event_guard(conn, getattr(getattr(data, "header", None), "event_id", ""))
+            if skip:
+                audit.log(conn, "card", open_id, f"{action} {draft_id}", f"skipped: {skip}")
         if skip:
-            audit.log(conn, "card", open_id, f"{action} {draft_id}", f"skipped: {skip}")
-            conn.close()
             return P2CardActionTriggerResponse({"toast": {"type": "info", "content": "重复事件已忽略"}})
-        conn.close()
         cmd = {"approve": "批准", "reject": "驳回", "send": "发送"}.get(action, "")
         reply = handle_command(f"{cmd} {draft_id}", self.cfg)
-        conn = _conn(self.cfg)
-        audit.log(conn, "card", open_id, f"{cmd} {draft_id}", audit.reply_status(reply))
-        conn.close()
+        with db.connection(self.cfg["storage"]["db_path"]) as conn:
+            audit.log(conn, "card", open_id, f"{cmd} {draft_id}", audit.reply_status(reply))
         chat_id = getattr(event.context, "open_chat_id", None)
         if chat_id:
             self._send(chat_id, reply)

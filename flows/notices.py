@@ -6,6 +6,7 @@
 
 import time
 
+from core import db
 from flows.runner import notify
 from portal import query
 
@@ -28,8 +29,8 @@ def _alert_expired(cfg, conn) -> None:
     row = conn.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
     if row and time.time() - float(row["value"]) < ALERT_INTERVAL:
         return
-    conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (key, str(time.time())))
-    conn.commit()
+    with db.transaction(conn):
+        conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (key, str(time.time())))
     notify(cfg, conn, "通知守望已暂停：门户会话失效。发送 门户登录 重新协助登录后自动恢复。")
 
 
@@ -50,15 +51,15 @@ def run(cfg: dict, conn, fcfg: dict) -> str:
 
     matched: list[tuple[str, list[dict]]] = []
     new_count = 0
-    for kind, rows in fetched:
-        fresh = [r for r in rows if notice_id(kind, r) not in seen]
-        new_count += len(fresh)
-        hits = match_keywords(fresh, keywords)
-        if hits:
-            matched.append((kind, hits))
-        for r in rows:
-            conn.execute("INSERT OR IGNORE INTO flow_seen (flow, item_id) VALUES (?, ?)", (FLOW, notice_id(kind, r)))
-    conn.commit()
+    with db.transaction(conn):
+        for kind, rows in fetched:
+            fresh = [r for r in rows if notice_id(kind, r) not in seen]
+            new_count += len(fresh)
+            hits = match_keywords(fresh, keywords)
+            if hits:
+                matched.append((kind, hits))
+            for r in rows:
+                conn.execute("INSERT OR IGNORE INTO flow_seen (flow, item_id) VALUES (?, ?)", (FLOW, notice_id(kind, r)))
 
     if first_run:
         return f"首次运行：记录基线 {new_count} 条通知，此后只推送新增"
